@@ -3,3 +3,7 @@ android/app/build/
 android/build/
 android/.gradle/
 *.keystore
+
+# 서명 키는 절대 올리지 않음
+*.jks
+*.keystore

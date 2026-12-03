@@ -1,4 +1,6 @@
-# 잿빛 심연 안드로이드 APK 빌드 (android-build 브랜치에 올리면 자동 실행)
+# 잿빛 심연 안드로이드 빌드 (android-build 브랜치에 올리면 자동 실행)
+#  - 테스트용 APK(디버그): 늘 만듦 → 기존 설치본 위에 덮어 설치 가능
+#  - 출시용 AAB(서명): GitHub Secrets에 서명 키가 등록돼 있을 때만 만듦 → 구글 플레이 콘솔에 업로드
 name: Build Android APK
 on:
   push:
@@ -9,6 +11,12 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: "1.4.${{ github.run_number }}"
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,12 +25,21 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
       - run: npx cap sync android
-      - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
+      - name: 테스트용 APK (디버그)
+        run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug --no-daemon
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk ashen-abyss.apk
+      - name: 서명 키 준비
+        id: key
+        env: { KS: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > android/app/upload.jks; echo "ok=1" >> $GITHUB_OUTPUT; else echo "서명 키 없음 → 출시용 AAB 건너뜀"; fi
+      - name: 출시용 AAB (서명)
+        if: steps.key.outputs.ok == '1'
+        run: cd android && ./gradlew bundleRelease --no-daemon && cp app/build/outputs/bundle/release/app-release.aab ../ashen-abyss-release.aab && rm -f app/upload.jks
       - uses: actions/upload-artifact@v4
-        with: { name: ashen-abyss-apk, path: ashen-abyss.apk }
+        with: { name: ashen-abyss-builds, path: "ashen-abyss*" }
       - name: Publish release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           gh release delete android-latest -y --cleanup-tag || true
-          gh release create android-latest ashen-abyss.apk --target android-build --title "잿빛 심연 안드로이드 APK" --notes "자동 빌드 (${GITHUB_SHA::7}). 휴대폰에서 APK를 받아 설치하세요."
+          gh release create android-latest ashen-abyss.apk $(ls ashen-abyss-release.aab 2>/dev/null) --target android-build --title "잿빛 심연 안드로이드 빌드 ${VERSION_NAME}" --notes "자동 빌드 (${GITHUB_SHA::7}) · versionCode ${VERSION_CODE}. APK는 테스트 설치용, AAB는 구글 플레이 콘솔 업로드용(서명 키 등록 시)."
