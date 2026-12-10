@@ -3,5 +3,5 @@
   "appName": "잿빛 심연",
   "webDir": "www",
   "backgroundColor": "#050403",
-  "android": { "allowMixedContent": false, "captureInput": true, "webContentsDebuggingEnabled": false }
+  "android": { "allowMixedContent": false, "captureInput": false, "webContentsDebuggingEnabled": false }
 }
