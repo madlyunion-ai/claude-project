@@ -8,6 +8,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // 휴대폰 글꼴 크기 설정이 게임 화면 글자를 키워 팝업이 밀리지 않도록 고정
+        try { getBridge().getWebView().getSettings().setTextZoom(100); } catch (Exception ignored) {}
         goImmersive();
     }
 
